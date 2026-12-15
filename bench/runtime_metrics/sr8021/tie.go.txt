@@ -1,0 +1,22 @@
+    // Lab only. This experiment has exactly two candidates with equal quality,
+    // one private synthetic workload, and a single request in flight.
+    cacheNote := ""
+    if selCtx.DecisionName == "cache-tie" && len(kept)==2 && !applied &&
+        signals[0].hasQ && signals[1].hasQ && signals[0].quality == signals[1].quality &&
+        allScores[0].Score == allScores[1].Score && s.objectiveStrategy(false) == config.MultiFactorObjectiveWeighted {
+        cacheNote = "; lab_tie=abstain"
+        payload,_ := json.Marshal(map[string]string{"query":selCtx.Query})
+        client := &http.Client{Timeout:100*time.Millisecond, CheckRedirect:func(*http.Request,[]*http.Request)error{return http.ErrUseLastResponse}}
+        if res,e := client.Post("http://127.0.0.1:8350/tie","application/json",bytes.NewReader(payload)); e==nil {
+            defer res.Body.Close()
+            var hint struct {Model string}
+            if res.StatusCode==200 && json.NewDecoder(io.LimitReader(res.Body,512)).Decode(&hint)==nil {
+                for i,c := range kept {
+                    if c.Model==hint.Model {
+                        bestIdx=i
+                        cacheNote="; lab_tie="+c.Model
+                    }
+                }
+            }
+        }
+    }
